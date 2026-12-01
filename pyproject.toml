@@ -1,0 +1,27 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "kicad-to-carbide"
+version = "0.1.0"
+description = "Direct KiCad Gerber/Excellon to Carbide Motion G-code CAM postprocessor for Carbide 3D CNC machines"
+readme = "README.md"
+requires-python = ">=3.11"
+dependencies = [
+    "shapely>=2.0",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=7.4",
+]
+
+[project.scripts]
+kicad-to-carbide = "kicad_to_carbide.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
