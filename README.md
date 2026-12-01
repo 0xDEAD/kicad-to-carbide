@@ -65,6 +65,10 @@ uv run kicad-to-carbide --config my-nomad.toml \
   --front board-F_Cu.gbr --edge board-Edge_Cuts.gbr -o out/
 ```
 
+## Agent Skill
+
+An Agent Skills–compatible skill for AI coding/EDA agents designing KiCad boards for Carbide CNC milling is included at [skills/kicad-to-carbide/SKILL.md](skills/kicad-to-carbide/SKILL.md). It covers CNC-machinable KiCad design rules (clearances, trace widths, pad sizes, avoiding vias, hole consolidation), `kicad-cli` export commands, `kicad-to-carbide` CLI usage, and the `report.json` / SVG verification loop.
+
 ## Development & Tests
 
 ```bash
