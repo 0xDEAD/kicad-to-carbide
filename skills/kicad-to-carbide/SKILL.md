@@ -50,23 +50,74 @@ Milled PCBs have **no plated through-holes**. Every via requires manually thread
 - **Minimum SMD passive size (`>= 32xx` metric):** default to **at least `32xx` metric** (`3216Metric` / `1206` imperial, `3225Metric` / `1210`, or larger—e.g., `R_1206_3216Metric_Pad1.30x1.75mm_HandSolder`) unless overridden by a project's specific requirements. Larger `32xx`+ passives are much easier to hand-solder, tolerate wider pads, and allow routing a trace cleanly underneath between the pads.
 - **Copper zones/pours:** on a 1-sided board, avoid unnecessary ground pours that create tight gaps and thin slivers; on a 2-sided board, a large continuous `B.Cu` ground plane reduces bottom rubout time if clearance to isolated pads is `>= 0.40 mm`.
 
+### Enforce Rules in KiCad Up Front (Fewer Verification Loops)
+
+Always configure these limits **in KiCad before routing** so KiCad's router and DRC catch clearance, track, annular-ring, hole, and via violations immediately—rather than discovering them after exporting Gerbers and running `kicad-to-carbide`:
+
+1. **Set hard minimums in `<project>.kicad_pro`** (`Board Setup → Design Rules → Constraints`):
+   - `min_clearance`: `0.35 mm` (recommended for `#301` 90° V-bit; absolute floor `0.25 mm` for `#302` 60° V-bit)
+   - `min_track_width`: `0.40 mm` (set Default netclass track width to `0.60 mm`)
+   - `min_copper_edge_clearance`: `0.50 mm`
+   - `min_through_hole_diameter`: `0.40 mm`
+   - `min_via_annular_width`: `0.40 mm`, `min_via_diameter`: `1.80 mm`
+2. **Add `<project>.kicad_dru` custom rules** to enforce CNC limits and flag vias automatically:
+
+```lisp
+(version 1)
+
+(rule "carbide_clearance"
+  (constraint clearance (min 0.35mm))
+  (severity error))
+
+(rule "carbide_track_width"
+  (constraint track_width (min 0.4mm))
+  (severity error))
+
+(rule "carbide_edge_clearance"
+  (constraint edge_clearance (min 0.5mm))
+  (severity error))
+
+(rule "carbide_annular_width"
+  (constraint annular_width (min 0.4mm))
+  (severity error))
+
+(rule "carbide_hole_size"
+  (constraint hole_size (min 0.4mm))
+  (severity error))
+
+# Use (severity error) on 1-sided boards; (severity warning) on 2-sided boards
+(rule "carbide_avoid_vias"
+  (constraint disallow via)
+  (severity warning))
+```
+
+> **Note:** Lower `carbide_clearance` to `0.25mm` only when a required footprint cannot satisfy `0.35mm`. Keep the base minimums in `.kicad_pro` Constraints as well, because a syntax error in `.kicad_dru` causes `kicad-cli pcb drc` to silently skip the custom rules file.
+
 ---
 
-## 2. Export from KiCad (`kicad-cli`)
+## 2. Run KiCad DRC & Export (`kicad-cli`)
 
-Export Gerbers and Excellon drill files into a clean directory before running `kicad-to-carbide`:
+Gate on KiCad DRC **before** exporting Gerbers so layout violations are fixed in one pass:
 
 ```bash
 mkdir -p build/gerbers
 
-# Export copper + Edge.Cuts Gerbers (adjust --layers to F.Cu,Edge.Cuts or B.Cu,Edge.Cuts for 1-sided)
+# 1. Run KiCad DRC first (exit code 5 means violations exist; fix before exporting)
+kicad-cli pcb drc \
+  --severity-all \
+  --exit-code-violations \
+  --format json \
+  --output build/drc.json \
+  board.kicad_pcb
+
+# 2. Export copper + Edge.Cuts Gerbers (adjust --layers to F.Cu,Edge.Cuts or B.Cu,Edge.Cuts for 1-sided)
 kicad-cli pcb export gerbers \
   --output build/gerbers/ \
   --layers F.Cu,B.Cu,Edge.Cuts \
   --subtract-soldermask \
   board.kicad_pcb
 
-# Export Excellon drill files in mm (creates *-PTH.drl and *-NPTH.drl when present)
+# 3. Export Excellon drill files in mm (creates *-PTH.drl and *-NPTH.drl when present)
 kicad-cli pcb export drill \
   --output build/gerbers/ \
   --format excellon \
